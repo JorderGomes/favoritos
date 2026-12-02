@@ -1,10 +1,10 @@
-*{
+* {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
 }
 
-:root{
+:root {
     --background-color: #2A2A2E;
     --danger-color: #dc3545;
     --background-color-hover: rgba(180, 180, 180, 0.2);
@@ -15,264 +15,290 @@
     --btn-outline-color: rgba(112, 176, 255, 0.9);
     --btn-outline-bg: rgba(67, 67, 64, 0.2);
 
-    --card-surface: #161B22;   /* Card escuro */
-    --accent-blue: #58A6FF;    /* Azul links favoritos */
+    --card-surface: #161B22;
+    --accent-blue: #58A6FF;
     --text-primary: #C9D1D9;
     --border-color: #30363D;
     --danger: #F85149;
 }
 
-body{
+body {
     background-color: var(--background-color);
     font-family: 'Inter', -apple-system, sans-serif;
     color: var(--card-text);
 }
 
-.red{
-    border: 1px solid red;
-}
-
-.container{
-    height: 100vh;
+.container {
+    min-height: 100vh;
     display: flex;
     justify-content: center;
     align-items: baseline;
     position: relative;
+    padding: 0 16px;
 }
 
-#popup{
+#popup {
     position: fixed;
+    inset: 0;
     width: 100vw;
     height: 100vh;
-    
-    display: flex;
+    display: none;
     justify-content: center;
     align-items: center;
-
     background-color: rgba(0, 0, 0, 0.6);
+    z-index: 100;
+    padding: 16px;
+}
+
+#popup-window,
+#popup-edit,
+#popup-delete {
     display: none;
 }
 
-
-#popup-window{
-    display: none;
-}
-
-#popup-edit{
-    display: none;
-}
-
-#popup-delete{
-    display: none;
-}
-
-.popup-style{
-    padding: 50px;
-    width: 500px;
-    border: 1px solid var(--border-modal); 
+.popup-style {
+    padding: 32px;
+    width: 100%;
+    max-width: 500px;
+    border: 1px solid var(--border-modal);
     background-color: var(--bg-modal);
-    border-radius: 5px;
+    border-radius: 8px;
 }
 
-.bookmark-input{
+.bookmark-input {
     width: 100%;
     height: 38px;
     font-size: 16px;
+    margin-top: 6px;
     margin-bottom: 20px;
-    border: none;
-    padding: 0px 5px;
-
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    padding: 0 10px;
     background-color: var(--background-color);
     color: #fff;
 }
 
-/* #popup-window  */
-.line{
+.line {
     width: 100%;
     display: flex;
     justify-content: flex-end;
+    gap: 12px;
 }
 
-#btn-save, #btn-save-edit, #btn-remove-fav{
-    margin-left: 15px;
+.popup-title {
+    margin-bottom: 16px;
+    font-size: 22px;
+    color: var(--text-primary);
 }
 
-.popup-title{
-    margin-bottom: 10px;
-    font-size: 24px;
-}
-
-.main{
+.main {
     display: flex;
     flex-direction: column;
+    width: 100%;
+    max-width: 792px;
 }
 
-
-
-.header{
-    /* border: 1px solid #fff; */
+.header {
     margin-top: 80px;
     display: flex;
     justify-content: space-between;
     align-items: center;
 }
 
-.header .title{
+.header .title {
     font-size: 32px;
     font-weight: normal;
+    color: var(--text-primary);
 }
 
-
-.btn-outline{
+.btn-outline {
     border-radius: 5px;
-    padding: 5px;
-    font-size: 16px;
+    padding: 6px 12px;
+    font-size: 15px;
+    cursor: pointer;
     color: var(--btn-outline-color);
     border: 1px solid var(--btn-outline-color);
     background-color: var(--btn-outline-bg);
 }
 
-.btn-primary{
+.btn-primary {
     border-radius: 5px;
-    padding: 5px;
-    font-size: 16px;
+    padding: 6px 14px;
+    font-size: 15px;
     cursor: pointer;
     border: none;
-
     color: #fff;
     background-color: var(--btn-outline-color);
-
 }
 
-.btn-add{
+.btn-danger-action {
+    background-color: var(--danger-color);
+}
+
+.btn-add {
     border-radius: 10px;
     width: 50px;
     height: 50px;
     font-size: 32px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     background-color: var(--btn-outline-color);
 }
 
-.btn-rm{
-    border-radius: 10px;
-    width: 50px;
-    height: 50px;
-    font-size: 32px;
-    background-color: var(--danger-color);
-
-}
-
-.content{
-    margin-top: 20px;
+.content {
+    margin-top: 24px;
     margin-bottom: 100px;
     display: grid;
-    grid-template-columns: 180px 180px 180px 180px;
-    grid-gap: 24px;
+    grid-template-columns: repeat(4, 180px);
+    gap: 24px;
 }
 
-.content a {
+.content a.link {
     text-decoration: none;
     color: var(--card-text);
     display: flex;
-    flex: 1;
-    width: 100%
+    width: 100%;
+    height: 100%;
 }
 
-.card{
+.card {
     display: flex;
-    justify-content: space-evenly;
+    justify-content: center;
     align-items: center;
-    flex-direction: column;
     position: relative;
     width: 180px;
     height: 130px;
+    border-radius: 8px;
 }
 
-.card-content{
+.card-content {
     width: 100%;
-    height: 100px;
+    height: 100%;
+    padding: 12px 28px 12px 12px;
     display: flex;
     justify-content: center;
     align-items: center;
     flex-direction: column;
     background-color: var(--background-card-content);
     border-radius: 8px;
-
+    border: 1px solid transparent;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
-.card-content .label{
+.card-content:hover {
+    border-color: var(--border-color);
+}
+
+.card-content .label {
     width: 100%;
     text-align: center;
     font-size: 16px;
-    word-wrap: break-word;
+    word-break: break-word;
 }
 
-.card-footer{
-    width: 100%;
-    height: 30px;
-    display: flex;
-    justify-content: space-evenly;
+/* Botão de três pontos no canto superior direito do card */
+.card-menu-btn {
     position: absolute;
-    bottom: 0;
-    display: none;
-}
-
-.link:hover + .card-footer{
+    top: 8px;
+    right: 8px;
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 6px;
+    background-color: rgba(42, 42, 46, 0.75);
+    color: var(--card-text);
+    cursor: pointer;
     display: flex;
-}
-
-.card-footer:hover{
-    display: flex;
-}
-
-
-.btn-ctrl{
-    padding: 5px;
-    width: 50%;
-}
-
-.feedback-link{
-    width: 60px;
-    height: 60px;
-    border-radius: 100%;
-    display: flex;
-    justify-content: center;
     align-items: center;
-    font-size: 28px;
-    color: var(--btn-outline-color);
-    border: 1px solid var(--btn-outline-color);
-    position: fixed;
-    bottom: 16px;
-    right: 16px;
+    justify-content: center;
+    z-index: 5;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-@media screen and (max-width: 850px){
-    .content{
-        display: grid;
-        grid-template-columns: 180px 180px 180px;
-        grid-gap: 30px;
+.card-menu-btn:hover {
+    background-color: var(--background-color-hover);
+    color: #fff;
+}
+
+/* Toast / Menu suspenso com Editar e Excluir (oculto até o clique nos três pontos) */
+.card-toast-menu {
+    display: none;
+    position: absolute;
+    top: 38px;
+    right: 8px;
+    min-width: 112px;
+    background-color: var(--bg-modal);
+    border: 1px solid var(--border-modal);
+    border-radius: 6px;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+    z-index: 10;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.card-toast-menu.open {
+    display: flex;
+}
+
+.toast-action-btn {
+    width: 100%;
+    padding: 8px 12px;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background-color 0.15s ease;
+}
+
+.toast-action-btn:hover {
+    background-color: var(--background-color-hover);
+}
+
+.toast-action-btn.delete-action {
+    color: var(--danger);
+}
+
+@media screen and (max-width: 850px) {
+    .main {
+        max-width: 600px;
+    }
+
+    .content {
+        grid-template-columns: repeat(3, 180px);
+        gap: 30px;
     }
 }
 
-@media screen and (max-width: 640px){
-    .content{
-        display: grid;
-        grid-template-columns: 180px 180px;
-        grid-gap: 30px;
+@media screen and (max-width: 640px) {
+    .main {
+        max-width: 390px;
+    }
+
+    .content {
+        grid-template-columns: repeat(2, 180px);
+        gap: 30px;
     }
 }
 
-@media screen and (max-width: 450px){
-    .content{
-        display: grid;
+@media screen and (max-width: 450px) {
+    .main {
+        max-width: 100%;
+    }
+
+    .content {
         grid-template-columns: 200px;
-        justify-items: center;
+        justify-content: center;
+        gap: 24px;
     }
-    .feedback-link{
-        width: 48px;
-        height: 48px;
-        font-size: 20px;
-    
+
+    .card {
+        width: 200px;
     }
 }
-
-/*  */
