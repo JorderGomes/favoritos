@@ -1,276 +1,354 @@
-// Construtor bookmark
-function BookMark(id, name, url, visitCount){
+const STORAGE_KEY = 'bookMarkList';
+
+// ==========================================
+// 1. MODELO E ESTADO DA APLICAÇÃO
+// ==========================================
+function BookMark(id, name, url, visitCount = 0) {
     this.id = id;
     this.name = name;
     this.url = url;
     this.visitCount = visitCount;
 }
 
-// Variaveis globais
-var bookMarkList = [];
-var bookMarkData;
-var content;
-var name = '';
-var lastVisitCount = 0;
-var targetBookmarkId = "";
+let bookMarkList = [];
+let targetBookmarkId = '';
 
-// Capturando botões
-var addLink = document.getElementById("add-link");
-var removeAll = document.getElementById("remove-all");
+// ==========================================
+// 2. REFERÊNCIAS DO DOM
+// ==========================================
+const dom = {
+    content: document.getElementById('main-content'),
+    popupOverlay: document.getElementById('popup'),
+    popupCreate: document.getElementById('popup-window'),
+    popupEdit: document.getElementById('popup-edit'),
+    popupDelete: document.getElementById('popup-delete'),
 
-var saveBookMark = document.getElementById("btn-save");
-var cancelModal = document.getElementById("btn-cancel");
+    btnAddLink: document.getElementById('add-link'),
+    btnSaveCreate: document.getElementById('btn-save'),
+    btnCancelCreate: document.getElementById('btn-cancel'),
 
-var cancelEdit = document.getElementById("btn-cancel-edit");
-var saveEdit = document.getElementById("btn-save-edit");
-var cancelRemove = document.getElementById("btn-cancel-remove");
-var btnRemoveBookMark = document.getElementById("btn-remove-fav");
+    btnSaveEdit: document.getElementById('btn-save-edit'),
+    btnCancelEdit: document.getElementById('btn-cancel-edit'),
 
-var inputBookmark = document.getElementById("new-bookmark-input");
+    btnConfirmDelete: document.getElementById('btn-remove-fav'),
+    btnCancelDelete: document.getElementById('btn-cancel-remove'),
 
-// Funções utilitárias
-function getTitle(url) {
-    return url.split('.')[1];
+    inputNewUrl: document.getElementById('new-bookmark-input'),
+    inputEditName: document.getElementById('edit-bookmark-name'),
+    inputEditUrl: document.getElementById('edit-bookmark-link'),
+};
+
+// ==========================================
+// 3. FUNÇÕES UTILITÁRIAS
+// ==========================================
+function normalizeUrl(rawUrl) {
+    const trimmed = (rawUrl || '').trim();
+    if (!trimmed) return '';
+    if (/^https?:\/\//i.test(trimmed)) {
+        return trimmed;
+    }
+    return `https://${trimmed}`;
 }
 
-function createUuid(){
-    return ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c =>
-        (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)
+function getTitle(rawUrl) {
+    const normalized = normalizeUrl(rawUrl);
+    if (!normalized) return 'link';
+
+    try {
+        const hostname = new URL(normalized).hostname.replace(/^www\./i, '');
+        const parts = hostname.split('.').filter(Boolean);
+
+        if (parts.length === 0) return hostname;
+        if (parts.length === 1) return parts[0];
+
+        // Trata domínios compostos comuns (ex.: exemplo.com.br -> exemplo)
+        const secondLevelSuffixes = ['com', 'org', 'net', 'gov', 'edu', 'co'];
+        const penultimate = parts[parts.length - 2];
+        if (parts.length >= 3 && secondLevelSuffixes.includes(penultimate)) {
+            return parts[parts.length - 3];
+        }
+
+        // Retorna o nome principal antes do TLD (ex.: medium.com -> medium, term.ooo -> term)
+        return parts[parts.length - 2];
+    } catch {
+        const withoutProtocol = rawUrl.replace(/^https?:\/\//i, '').replace(/^www\./i, '');
+        const domainPart = withoutProtocol.split('/')[0];
+        return domainPart.split('.')[0] || rawUrl;
+    }
+}
+
+function createUuid() {
+    return ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, (c) =>
+        (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)
     );
 }
 
-function init(){
-    content = document.getElementById('main-content');
-    if (!!(window.localStorage.getItem('bookMarkList'))) {
-        bookMarkList = JSON.parse(window.localStorage.getItem('bookMarkList'));
-        console.table(bookMarkList); 
-    } else {
+function findBookmarkById(id) {
+    return bookMarkList.find((item) => item.id === id) || null;
+}
+
+// ==========================================
+// 4. PERSISTÊNCIA E ORDENAÇÃO
+// ==========================================
+function saveToStorage() {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(bookMarkList));
+}
+
+function loadFromStorage() {
+    const rawData = window.localStorage.getItem(STORAGE_KEY);
+    if (!rawData) {
+        bookMarkList = [];
+        return;
+    }
+
+    try {
+        const parsed = JSON.parse(rawData);
+        bookMarkList = Array.isArray(parsed)
+            ? parsed.map((item) => new BookMark(item.id, item.name, item.url, item.visitCount || 0))
+            : [];
+    } catch {
         bookMarkList = [];
     }
-    showBookMarkList();
-}
-init();
-
-function setBookMarkList(){
-    window.localStorage.setItem('bookMarkList', JSON.stringify(bookMarkList));
 }
 
-function showPopupWindow() {
-    document.getElementById("popup").style.display = 'flex';
-    document.getElementById("popup-window").style.display = 'block';
+function getSortedBookmarks() {
+    return [...bookMarkList].sort((a, b) => b.visitCount - a.visitCount);
 }
 
-function hidePopupWindow() {
-    inputBookmark.value = '';
-    document.getElementById("popup").style.display = 'none';
-    document.getElementById("popup-window").style.display = 'none';
+// ==========================================
+// 5. CONTROLE DE POP-UPS E TOAST DO CARD
+// ==========================================
+function closeAllPopups() {
+    dom.popupOverlay.style.display = 'none';
+    dom.popupCreate.style.display = 'none';
+    dom.popupEdit.style.display = 'none';
+    dom.popupDelete.style.display = 'none';
 }
 
-// Adicionar favoritos
-// Create
-addLink.addEventListener("click", showPopupWindow);
-cancelModal.addEventListener("click", hidePopupWindow); 
+function openPopup(popupElement) {
+    closeAllCardMenus();
+    closeAllPopups();
+    dom.popupOverlay.style.display = 'flex';
+    popupElement.style.display = 'block';
+}
 
-function setData(id, name, url, visitCount){
-    let posicao;
-    for (let i = 0; i < bookMarkList.length; i++){
-        if (bookMarkList[i].id === id){
-            posicao = i;
+function openCreatePopup() {
+    dom.inputNewUrl.value = '';
+    openPopup(dom.popupCreate);
+    dom.inputNewUrl.focus();
+}
+
+function openEditPopup(id) {
+    const bookmark = findBookmarkById(id);
+    if (!bookmark) return;
+
+    targetBookmarkId = id;
+    dom.inputEditName.value = bookmark.name;
+    dom.inputEditUrl.value = bookmark.url;
+    openPopup(dom.popupEdit);
+    dom.inputEditName.focus();
+}
+
+function openDeletePopup(id) {
+    const bookmark = findBookmarkById(id);
+    if (!bookmark) return;
+
+    targetBookmarkId = id;
+    openPopup(dom.popupDelete);
+}
+
+function closeAllCardMenus(exceptMenu = null) {
+    dom.content.querySelectorAll('.card-toast-menu.open').forEach((menu) => {
+        if (menu !== exceptMenu) {
+            menu.classList.remove('open');
         }
-    }
-    bookMarkList[posicao].name = name;
-    bookMarkList[posicao].url = url;
-    bookMarkList[posicao].visitCount = visitCount;
-
-    setBookMarkList();
-    showBookMarkList();
-    document.getElementById("popup").style.display = 'none';
-    document.getElementById("popup-edit").style.display = 'none';
+    });
 }
 
-saveBookMark.addEventListener("click", function(e){
-    let bookMark = inputBookmark.value;
-    let bookMarkName = getTitle(bookMark);
-    let id = createUuid();
-    let newBookMark = new BookMark(id, bookMarkName, bookMark, 0);
+// ==========================================
+// 6. OPERAÇÕES DE DADOS (CRUD E VISITAS)
+// ==========================================
+function handleCreateBookmark() {
+    const normalizedUrl = normalizeUrl(dom.inputNewUrl.value);
+    if (!normalizedUrl) return;
 
-    let link = document.createElement('a');
-    link.href = bookMark;
+    const title = getTitle(normalizedUrl);
+    const newBookmark = new BookMark(createUuid(), title, normalizedUrl, 0);
 
-    if (bookMarkList == null){
-        bookMarkList = [];
-    }
-
-    bookMarkList.push(newBookMark);
-    setBookMarkList();
-    // let pos = bookMarkList.length - 1;
-    init();
-    hidePopupWindow();
-});
-
-// Read
-
-function getDatabyId(id){
-    for (let i = 0; i < bookMarkList.length; i++){
-        if (bookMarkList[i].id === id){
-            return bookMarkList[i];
-        }
-    }
+    bookMarkList.push(newBookmark);
+    saveToStorage();
+    renderBookmarks();
+    closeAllPopups();
 }
 
-function cleanBookMarkList(){
-    while (content.firstChild) {
-        content.removeChild(content.lastChild);
-    }
+function handleSaveEdit() {
+    const bookmark = findBookmarkById(targetBookmarkId);
+    if (!bookmark) return;
+
+    const updatedName = dom.inputEditName.value.trim();
+    const updatedUrl = normalizeUrl(dom.inputEditUrl.value);
+
+    if (!updatedUrl) return;
+
+    bookmark.name = updatedName || getTitle(updatedUrl);
+    bookmark.url = updatedUrl;
+
+    saveToStorage();
+    renderBookmarks();
+    closeAllPopups();
+    targetBookmarkId = '';
 }
 
-function createCard(item) {
+function handleConfirmDelete() {
+    if (!targetBookmarkId) return;
+
+    bookMarkList = bookMarkList.filter((item) => item.id !== targetBookmarkId);
+    saveToStorage();
+    renderBookmarks();
+    closeAllPopups();
+    targetBookmarkId = '';
+}
+
+function incrementVisits(id) {
+    const bookmark = findBookmarkById(id);
+    if (!bookmark) return;
+
+    bookmark.visitCount += 1;
+    saveToStorage();
+    renderBookmarks();
+}
+
+// ==========================================
+// 7. RENDERIZAÇÃO DA INTERFACE
+// ==========================================
+function createCardElement(item) {
     const card = document.createElement('div');
     card.id = item.id;
     card.classList.add('card');
-    card.innerHTML = `
-        <a class="link" href="${item.url}" target="_blank" onclick="incrementQtdVisits('${item.id}')">
-            <div class="card-content"><span class="label">${item.name}</span></div>
-        </a>
-        <div class="card-footer">
-            <button id="edit.${item.id}" class="btn-edit btn-ctrl">editar</button>
-            <button id="remove.${item.id}" class="btn-rmv btn-ctrl">excluir</button>
-        </div>
-    `;
-    content.appendChild(card);
+    card.dataset.id = item.id;
+
+    const menuBtn = document.createElement('button');
+    menuBtn.type = 'button';
+    menuBtn.classList.add('card-menu-btn');
+    menuBtn.setAttribute('aria-label', `Opções de ${item.name}`);
+    menuBtn.dataset.action = 'toggle-menu';
+    menuBtn.innerHTML = '<i class="fas fa-ellipsis-v"></i>';
+
+    const toastMenu = document.createElement('div');
+    toastMenu.classList.add('card-toast-menu');
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.classList.add('toast-action-btn');
+    editBtn.dataset.action = 'edit';
+    editBtn.innerHTML = '<i class="fas fa-pen"></i><span>Editar</span>';
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.classList.add('toast-action-btn', 'delete-action');
+    deleteBtn.dataset.action = 'delete';
+    deleteBtn.innerHTML = '<i class="fas fa-trash"></i><span>Excluir</span>';
+
+    toastMenu.append(editBtn, deleteBtn);
+
+    const link = document.createElement('a');
+    link.classList.add('link');
+    link.href = item.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.dataset.action = 'visit';
+
+    const cardContent = document.createElement('div');
+    cardContent.classList.add('card-content');
+
+    const label = document.createElement('span');
+    label.classList.add('label');
+    label.textContent = item.name;
+
+    cardContent.appendChild(label);
+    link.appendChild(cardContent);
+
+    card.append(link, menuBtn, toastMenu);
+    return card;
 }
 
-function showBookMarkList(){
-    cleanBookMarkList();
-    bookMarkList = JSON.parse(window.localStorage.getItem('bookMarkList')) || [];
-    bookMarkList.sort(function(a,b){
-        return (a.visitCount - b.visitCount) * -1;
+function renderBookmarks() {
+    dom.content.replaceChildren();
+    const sortedList = getSortedBookmarks();
+
+    sortedList.forEach((item) => {
+        dom.content.appendChild(createCardElement(item));
     });
-    for (let item in bookMarkList){
-        
-        let id = bookMarkList[item].id;
-        let name = bookMarkList[item].name;
-        let url = bookMarkList[item].url;
-        let visitCount = bookMarkList[item].visitCount;
-
-        bookMarkList[item] = new BookMark(id, name, url, visitCount);
-
-        createCard(bookMarkList[item]);
-    }
-    setBookMarkList();
 }
 
-// Update
-function showPopupEdit() {
-    document.getElementById("popup").style.display = 'flex';
-    document.getElementById("popup-edit").style.display = 'block';
-}
+// ==========================================
+// 8. EVENTOS E INICIALIZAÇÃO
+// ==========================================
+function bindEvents() {
+    dom.btnAddLink.addEventListener('click', openCreatePopup);
+    dom.btnCancelCreate.addEventListener('click', closeAllPopups);
+    dom.btnSaveCreate.addEventListener('click', handleCreateBookmark);
 
-function incrementQtdVisits(id){
-    const bookmark = bookMarkList.find(item => item.id === id);
-    if (bookmark) {
-        bookmark.visitCount++;
-        setBookMarkList(bookMarkList);
-        showBookMarkList();
-    }
-}
+    dom.btnCancelEdit.addEventListener('click', closeAllPopups);
+    dom.btnSaveEdit.addEventListener('click', handleSaveEdit);
 
-function setvisitCount(id){
-    for(i in bookMarkList){
-        if (id == bookMarkList[i].id){
-            lastVisitCount = bookMarkList[i].visitCount;
+    dom.btnCancelDelete.addEventListener('click', closeAllPopups);
+    dom.btnConfirmDelete.addEventListener('click', handleConfirmDelete);
+
+    dom.inputNewUrl.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            handleCreateBookmark();
         }
-    }
+    });
+
+    // Delegação de eventos para cards criados dinamicamente
+    dom.content.addEventListener('click', (event) => {
+        const actionTarget = event.target.closest('[data-action]');
+        const card = event.target.closest('.card');
+        if (!actionTarget || !card) return;
+
+        const id = card.dataset.id;
+        const action = actionTarget.dataset.action;
+
+        if (action === 'toggle-menu') {
+            event.preventDefault();
+            event.stopPropagation();
+            const toastMenu = card.querySelector('.card-toast-menu');
+            const willOpen = !toastMenu.classList.contains('open');
+            closeAllCardMenus(toastMenu);
+            toastMenu.classList.toggle('open', willOpen);
+            return;
+        }
+
+        if (action === 'edit') {
+            event.preventDefault();
+            openEditPopup(id);
+            return;
+        }
+
+        if (action === 'delete') {
+            event.preventDefault();
+            openDeletePopup(id);
+            return;
+        }
+
+        if (action === 'visit') {
+            incrementVisits(id);
+        }
+    });
+
+    // Fecha o toast do card ao clicar fora
+    document.addEventListener('click', (event) => {
+        if (!event.target.closest('.card')) {
+            closeAllCardMenus();
+        }
+    });
 }
 
-function editBookMark(event){
-    let botao_editar = event.target;
-    let botao_editar_dados = botao_editar.id.split('.');
-
-    setvisitCount(botao_editar.id.split('.')[1]);
-
-    showPopupEdit();
-
-    bookMarkData = getDatabyId(botao_editar_dados[1]);
-
-    document.getElementById("edit-bookmark-name").value = bookMarkData.name;
-    document.getElementById("edit-bookmark-link").value = bookMarkData.url;
+function init() {
+    loadFromStorage();
+    renderBookmarks();
+    bindEvents();
 }
 
-document.querySelectorAll('.btn-edit').forEach((el) =>
-el.addEventListener('click', editBookMark));
-
-saveEdit.addEventListener('click', function(e){
-    let newName = document.getElementById("edit-bookmark-name").value;
-    let newUrl = document.getElementById("edit-bookmark-link").value;
-
-    setData(bookMarkData.id, newName, newUrl, lastVisitCount);
-    lastVisitCount = 0;
-});
-
-cancelEdit.addEventListener('click', function(e){
-  document.getElementById("popup").style.display = 'none';
-  document.getElementById("popup-edit").style.display = 'none';
-})
-
-// Delete
-function showDeletePopup() {
-    document.getElementById("popup").style.display = 'flex';
-    document.getElementById("popup-delete").style.display = 'block';
-}
-
-function hideDeletePopup(params) {
-    document.getElementById("popup").style.display = 'none';
-    document.getElementById("popup-delete").style.display = 'none';
-}
-
-function removeData(uuid){
-    let bookMarkListFiltred;
-    bookMarkListFiltred = bookMarkList.filter(
-        bookMarks => (bookMarks.id !== uuid)
-    );
-    bookMarkList = bookMarkListFiltred;
-    setBookMarkList();
-}
-
-function handleDeleteClick(event){
-    showDeletePopup();
-    let deleteBtn = event.target;
-    targetBookmarkId = deleteBtn.id.split('.')[1];
-}
-
-document.querySelectorAll('.btn-rmv').forEach((el) =>
-el.addEventListener('click', handleDeleteClick));
-
-btnRemoveBookMark.addEventListener('click', removeBookmark)
-function removeBookmark(event){
-    let currentCard = document.getElementById(targetBookmarkId);
-    
-    content.removeChild(currentCard);
-    removeData(targetBookmarkId);
-    hideDeletePopup();
-}
-
-cancelRemove.addEventListener('click', function (e) {
-    hideDeletePopup();
-})
-
-// Delete All
-function removeAllBookmarks (){
-    bookMarkList = [];
-    setBookMarkList();
-    showBookMarkList();
-}
-
-function resetVisitCount(){
-    cleanBookMarkList();
-    bookMarkList = JSON.parse(window.localStorage.getItem('bookMarkList'));
-    for (let item in bookMarkList){
-        let id = bookMarkList[item].id;
-        let name = bookMarkList[item].name;
-        let url = bookMarkList[item].url;
-        bookMarkList[item] = new BookMark(id, name, url, 0 );
-
-    }
-     setBookMarkList();
-}
+init();
